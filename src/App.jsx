@@ -170,7 +170,7 @@ const STORAGE_KEY = 'at_wedding_planner_stable_v1';
 const MODULES = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'events', label: 'Events', icon: Calendar },
-  { key: 'bookings', label: 'Bookings', icon: BookmarkCheck, guestHouseOnly: true },
+  { key: 'bookings', label: 'Bookings', icon: BookmarkCheck },
   { key: 'guests', label: 'Guests & Cards', icon: Users },
   { key: 'invites', label: 'Invites & Media', icon: FileImage },
   { key: 'menu', label: 'Menu List', icon: Utensils },
@@ -1096,7 +1096,7 @@ export default function App() {
   // Permissions helper with strict role isolation
   const getModulePerms = (modKey) => {
     if (!currentUser) return { enabled: false, readOnly: true, add: false, update: false, delete: false };
-    if (modKey === 'bookings' || modKey === 'bill_templates') {
+    if (modKey === 'bill_templates') {
       if (!isGuestHouse) {
         return { enabled: false, readOnly: true, add: false, update: false, delete: false };
       }
@@ -8815,37 +8815,48 @@ ${tpl.terms}` : '',
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {showGuestHouseTools && (
-            <div className="inline-flex rounded-xl bg-white border border-stone-300 p-0.5 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`px-3 py-1.5 rounded-lg transition ${
-                  viewMode === 'list' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
-                }`}
-              >
-                Bookings Ledger
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('calendar')}
-                className={`px-3 py-1.5 rounded-lg transition ${
-                  viewMode === 'calendar' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
-                }`}
-              >
-                Availability
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('spaces')}
-                className={`px-3 py-1.5 rounded-lg transition ${
-                  viewMode === 'spaces' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
-                }`}
-              >
-                Halls & Rooms ({spaces.length})
-              </button>
-            </div>
-          )}
+          <div className="inline-flex flex-wrap rounded-xl bg-white border border-stone-300 p-0.5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg transition ${
+                viewMode === 'list' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
+              }`}
+            >
+              Bookings Ledger
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('fest')}
+              className={`px-3 py-1.5 rounded-lg transition ${
+                viewMode === 'fest' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
+              }`}
+            >
+              Booking Fest
+            </button>
+            {showGuestHouseTools && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('calendar')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    viewMode === 'calendar' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
+                  }`}
+                >
+                  Availability
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('spaces')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    viewMode === 'spaces' ? 'bg-[#7A1C24] text-white' : 'text-stone-700'
+                  }`}
+                >
+                  Halls & Rooms ({spaces.length})
+                </button>
+              </>
+            )}
+          </div>
 
           {perms.delete && selectedIds.length > 0 && (
             <button
@@ -9093,6 +9104,187 @@ ${tpl.terms}` : '',
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW: BOOKING FEST (WHO BOOKED WHAT, MONEY GIVEN/PENDING & BETWEEN-FUNCTION PAYMENT DATES) */}
+      {viewMode === 'fest' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-base text-stone-900">
+                Booking Fest &amp; Payment Timeline
+              </h3>
+              <p className="text-xs text-stone-500">
+                Complete view of who booked what, money given vs. pending, and exact payment dates between functions.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search party, service, function, date..."
+                className="w-full pl-8 pr-3 py-2 border border-stone-300 rounded-xl text-xs"
+              />
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center text-xs text-stone-500">
+              No bookings available in Booking Fest. Click &ldquo;+ Add Booking&rdquo; to record one.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {filtered.map((item) => {
+                const total = Number(item.totalAmount) || 0;
+                const paid = Number(item.advancePaid) || 0;
+                const pending = Math.max(0, total - paid);
+                const sortedInstallments = [...(Array.isArray(item.installments) ? item.installments : [])].sort(
+                  (a, b) => String(a.date || '').localeCompare(String(b.date || ''))
+                );
+                const sortedEvents = [...(Array.isArray(weddingEvents) ? weddingEvents : [])]
+                  .filter((ev) => ev.date)
+                  .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+                // Determine function window label for a payment date
+                const getBetweenFunctionLabel = (payDate) => {
+                  if (!payDate || sortedEvents.length === 0) return '';
+                  const prevEv = [...sortedEvents].reverse().find((ev) => ev.date <= payDate);
+                  const nextEv = sortedEvents.find((ev) => ev.date > payDate);
+                  if (prevEv && nextEv) return `Between ${prevEv.name} (${prevEv.date}) & ${nextEv.name} (${nextEv.date})`;
+                  if (prevEv) return `On / After ${prevEv.name} (${prevEv.date})`;
+                  if (nextEv) return `Before ${nextEv.name} (${nextEv.date})`;
+                  return '';
+                };
+
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs space-y-4"
+                  >
+                    {/* Header: Who & What Was Booked */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-bold text-base text-stone-900">{item.title}</h4>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-[#7A1C24] text-[10px] font-bold">
+                            {item.status || 'Confirmed'}
+                          </span>
+                          {item.eventTag && (
+                            <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[10px] font-semibold">
+                              Function: {item.eventTag}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-stone-600">
+                          <strong>Booked By / Party:</strong> {item.vendorName || '—'}
+                          {item.phone ? ` (${item.phone})` : ''} • <strong>Category:</strong>{' '}
+                          {Array.isArray(item.categories) && item.categories.length > 0
+                            ? item.categories.join(', ')
+                            : item.category || '—'}
+                        </div>
+                        <div className="text-[11px] text-stone-500">
+                          <strong>Venue / Hall:</strong> {item.spaceName || item.location || '—'} •{' '}
+                          <strong>Service Date:</strong> {item.serviceDate || 'TBD'} (
+                          {item.slot || 'Full Day'})
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {perms.update && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(item)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold"
+                          >
+                            + Add / Update Payment
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Financial Strip: Total, Money Given, Pending */}
+                    <div className="grid grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                        <div className="text-[11px] text-stone-500 font-semibold">Total Agreed</div>
+                        <div className="text-base font-bold text-stone-900 mt-0.5">
+                          {formatINR(total)}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                        <div className="text-[11px] text-emerald-800 font-semibold">Money Given</div>
+                        <div className="text-base font-bold text-emerald-700 mt-0.5">
+                          {formatINR(paid)}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <div className="text-[11px] text-amber-800 font-semibold">Pending Balance</div>
+                        <div className="text-base font-bold text-amber-700 mt-0.5">
+                          {formatINR(pending)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Between-Function Payment Timeline */}
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                        Payments Given Between Functions ({sortedInstallments.length}{' '}
+                        {sortedInstallments.length === 1 ? 'Entry' : 'Entries'})
+                      </div>
+
+                      {sortedInstallments.length > 0 ? (
+                        <div className="divide-y divide-stone-100 border border-stone-200 rounded-xl bg-stone-50/50 text-xs">
+                          {sortedInstallments.map((inst, idx) => {
+                            const windowLabel = getBetweenFunctionLabel(inst.date);
+                            return (
+                              <div
+                                key={inst.id || idx}
+                                className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="font-bold text-stone-900">
+                                    {inst.date || 'Date not set'} •{' '}
+                                    <span className="text-emerald-700">
+                                      {formatINR(inst.amount)}
+                                    </span>{' '}
+                                    <span className="font-normal text-stone-600">
+                                      via {inst.mode || 'UPI'}
+                                      {inst.ref ? ` (Ref: ${inst.ref})` : ''}
+                                    </span>
+                                  </div>
+                                  {windowLabel && (
+                                    <div className="text-[11px] text-[#7A1C24] font-medium">
+                                      {windowLabel}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : paid > 0 ? (
+                        <div className="px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-700">
+                          Advance of <strong>{formatINR(paid)}</strong> recorded via{' '}
+                          <strong>{item.paymentMode || 'UPI'}</strong>
+                          {item.bookingDate ? ` on ${item.bookingDate}` : ''}
+                          {getBetweenFunctionLabel(item.bookingDate)
+                            ? ` • ${getBetweenFunctionLabel(item.bookingDate)}`
+                            : ''}
+                          .
+                        </div>
+                      ) : (
+                        <div className="text-xs text-stone-400 italic">
+                          No payment given yet. Click &ldquo;+ Add / Update Payment&rdquo; to log payment dates.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -11804,6 +11996,7 @@ function GuestHouseDashboard({
           {[
             { key: 'dashboard', label: 'Dashboard' },
             { key: 'bookings', label: `Bookings (${filteredBookings.length})` },
+            { key: 'booking_fest', label: 'Booking Fest' },
             { key: 'bill', label: 'Bill' },
           ].map((tab) => (
             <button
@@ -11981,6 +12174,97 @@ function GuestHouseDashboard({
                         Bill
                       </button>
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {ghTab === 'booking_fest' && (
+        <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-xs space-y-4">
+          <div>
+            <h3 className="font-bold text-sm text-stone-900">
+              Booking Fest — Who Booked What, Paid vs. Pending &amp; Between-Function Dates
+            </h3>
+            <p className="text-xs text-stone-500">
+              Shows every booking party, amount given, pending balance, and chronological installment dates between functions.
+            </p>
+          </div>
+          {filteredBookings.length === 0 ? (
+            <p className="text-xs text-stone-500 py-6 text-center">No bookings found.</p>
+          ) : (
+            <div className="space-y-4">
+              {filteredBookings.map((b) => {
+                const wed = weddingMap[b.weddingId];
+                const total = Number(b.totalAmount) || 0;
+                const paid = Number(b.advancePaid) || 0;
+                const pending = Math.max(0, total - paid);
+                const sortedInst = [...(Array.isArray(b.installments) ? b.installments : [])].sort(
+                  (a, c) => String(a.date || '').localeCompare(String(c.date || ''))
+                );
+                const wedEvs = (events || [])
+                  .filter((ev) => ev.weddingId === b.weddingId && ev.date)
+                  .sort((a, c) => String(a.date || '').localeCompare(String(c.date || '')));
+                const fnWindow = (d) => {
+                  if (!d || wedEvs.length === 0) return '';
+                  const prevEv = [...wedEvs].reverse().find((ev) => ev.date <= d);
+                  const nextEv = wedEvs.find((ev) => ev.date > d);
+                  if (prevEv && nextEv) return `Between ${prevEv.name} (${prevEv.date}) & ${nextEv.name} (${nextEv.date})`;
+                  if (prevEv) return `On / After ${prevEv.name} (${prevEv.date})`;
+                  if (nextEv) return `Before ${nextEv.name} (${nextEv.date})`;
+                  return '';
+                };
+                return (
+                  <div key={b.id} className="p-4 rounded-xl border border-stone-200 bg-stone-50/60 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-stone-900">
+                          {b.title} {wed?.title ? `(${wed.title})` : ''}
+                        </div>
+                        <div className="text-stone-600">
+                          Party: <strong>{b.vendorName || '—'}</strong> • Venue: {b.spaceName || b.location || '—'} • Date: {b.serviceDate || 'TBD'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openPaymentUpdater(b)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold"
+                      >
+                        Update Payment
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="p-2.5 rounded-lg bg-white border border-stone-200">
+                        <div className="text-[10px] text-stone-500">Total</div>
+                        <div className="font-bold text-stone-900">{formatINR(total)}</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
+                        <div className="text-[10px] text-emerald-800">Given</div>
+                        <div className="font-bold text-emerald-700">{formatINR(paid)}</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                        <div className="text-[10px] text-amber-800">Pending</div>
+                        <div className="font-bold text-amber-700">{formatINR(pending)}</div>
+                      </div>
+                    </div>
+                    {sortedInst.length > 0 ? (
+                      <div className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
+                        {sortedInst.map((inst, idx) => (
+                          <div key={inst.id || idx} className="px-3 py-2 flex flex-wrap justify-between gap-2">
+                            <div>
+                              <strong>{inst.date}</strong>: {formatINR(inst.amount)} ({inst.mode}{inst.ref ? ` • ${inst.ref}` : ''})
+                            </div>
+                            <div className="text-[11px] text-[#7A1C24] font-semibold">{fnWindow(inst.date)}</div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-stone-500">
+                        Paid: {formatINR(paid)} ({b.paymentMode || 'UPI'}) {b.bookingDate ? `on ${b.bookingDate}` : ''}
+                      </div>
+                    )}
                   </div>
                 );
               })}
