@@ -12029,8 +12029,7 @@ function GuestHouseDashboard({
                     upiId: '',
                     bankDetails: '',
                     signatoryLabel: 'Authorized Signatory',
-                    terms: '1. 50% advance required at booking confirmation.
-2. Balance due prior to event start.',
+                    terms: '1. 50% advance required at booking confirmation.\n2. Balance due prior to event start.',
                     isDefault: false,
                     ownerUserId: currentUser?.id || 'guest_house',
                   };
