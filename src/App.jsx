@@ -7680,13 +7680,15 @@ function UsersAdminModule({
                 <div className="text-xs font-bold text-stone-800 mb-1.5">
                   Assigned Wedding Workspaces
                 </div>
-                {accessibleWeddings.length === 0 ? (
+                {accessibleWeddings.filter((w) => (w.status || 'Active') === 'Active').length === 0 ? (
                   <p className="text-xs text-stone-500">
-                    No wedding plans created yet. Create a wedding plan first to assign it.
+                    No active wedding plans available. Set a wedding plan to &ldquo;Active&rdquo; first to assign it.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-2.5">
-                    {activeDropdownWeddings.map((w) => (
+                    {accessibleWeddings
+                      .filter((w) => (w.status || 'Active') === 'Active')
+                      .map((w) => (
                       <label
                         key={w.id}
                         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-semibold cursor-pointer"
@@ -11993,20 +11995,57 @@ function GuestHouseDashboard({
             <div>
               <h3 className="font-bold text-sm text-stone-900">Bills &amp; Templates</h3>
               <p className="text-xs text-stone-500">
-                Select any booking to view or share its bill on WhatsApp.
+                Select any booking to view or share its bill on WhatsApp, or manage bill templates.
               </p>
             </div>
-            <select
-              value={selectedTplId}
-              onChange={(e) => setSelectedTplId(e.target.value)}
-              className="px-3 py-2 border border-stone-300 bg-white rounded-xl text-xs font-semibold"
-            >
-              {(billTemplates.length > 0 ? billTemplates : DEFAULT_BILL_TEMPLATES).map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedTplId}
+                onChange={(e) => setSelectedTplId(e.target.value)}
+                className="px-3 py-2 border border-stone-300 bg-white rounded-xl text-xs font-semibold"
+              >
+                {(billTemplates.length > 0 ? billTemplates : DEFAULT_BILL_TEMPLATES).map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const newTpl = {
+                    id: uid('tpl'),
+                    name: `${resolvedGuestHouseInfo?.name || 'Guest House'} Custom Bill`,
+                    style: 'classic',
+                    businessName: resolvedGuestHouseInfo?.name || '',
+                    tagline: 'Banquet Hall, Lawn & Guest House',
+                    address: resolvedGuestHouseInfo?.address || '',
+                    phone: resolvedGuestHouseInfo?.phone || '',
+                    email: '',
+                    gstin: resolvedGuestHouseInfo?.gstin || '',
+                    sacCode: '996311',
+                    defaultCgst: 9,
+                    defaultSgst: 9,
+                    upiId: '',
+                    bankDetails: '',
+                    signatoryLabel: 'Authorized Signatory',
+                    terms: '1. 50% advance required at booking confirmation.
+2. Balance due prior to event start.',
+                    isDefault: false,
+                    ownerUserId: currentUser?.id || 'guest_house',
+                  };
+                  setState((prev) => ({
+                    ...prev,
+                    billTemplates: [...(prev.billTemplates || DEFAULT_BILL_TEMPLATES), newTpl],
+                  }));
+                  setSelectedTplId(newTpl.id);
+                  showToast('Added new bill template');
+                }}
+                className="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold"
+              >
+                + New Template
+              </button>
+            </div>
           </div>
 
           {filteredBookings.length === 0 ? (
